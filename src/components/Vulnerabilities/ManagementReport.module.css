@@ -1,0 +1,47 @@
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.projects {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.projects legend {
+  margin-bottom: 4px;
+}
+
+.projects label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.projects input {
+  width: auto;
+}
+
+.intro {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* El correo se ve sobre blanco, igual que en Outlook. */
+.paper {
+  max-height: 55vh;
+  padding: 20px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}

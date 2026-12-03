@@ -5,11 +5,14 @@ import { LocalImportBanner } from '@/components/LocalImportBanner/LocalImportBan
 import { SummaryBar } from '@/components/SummaryBar/SummaryBar';
 import { TaskForm, type EditTarget, type TaskFormSubmit } from '@/components/TaskForm/TaskForm';
 import { TaskList } from '@/components/TaskList/TaskList';
+import { StoryGenerator } from '@/components/StoryGenerator/StoryGenerator';
 import { Tabs } from '@/components/ui/Tabs/Tabs';
 import { Toast } from '@/components/ui/Toast/Toast';
+import { ManagementReport } from '@/components/Vulnerabilities/ManagementReport';
 import { VulnerabilityPanel } from '@/components/Vulnerabilities/VulnerabilityPanel';
 import { summarizeProgress } from '@/domain/progress';
 import { QUARTERS, quarterOf, type QuarterId } from '@/domain/quarters';
+import type { StoryTask } from '@/domain/stories';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useLocalImport } from '@/hooks/useLocalImport';
 import { useTasks } from '@/hooks/useTasks';
@@ -24,6 +27,8 @@ export default function App() {
   const tasks = useTasks(userName);
   const vulnerabilities = useVulnerabilities(userName);
   const [view, setView] = useState<View>('tasks');
+  const [storyTarget, setStoryTarget] = useState<StoryTask | null>(null);
+  const [isReportOpen, setIsReportOpen] = useState(false);
   const { toastMessage, showToast } = useToast();
   const localImport = useLocalImport();
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
@@ -45,8 +50,11 @@ export default function App() {
 
   async function importVulnerabilities(project: Parameters<typeof vulnerabilities.importReport>[0], file: File) {
     try {
-      const count = await vulnerabilities.importReport(project, file);
-      showToast(`Reporte cargado: ${count} vulnerabilidades`);
+      const { loaded, closed } = await vulnerabilities.importReport(project, file);
+      showToast(
+        `Reporte cargado: ${loaded} vulnerabilidades` +
+          (closed ? ` · ${closed} ya no aparecen y quedaron Remediadas` : ''),
+      );
       return true;
     } catch (error) {
       showToast(error instanceof Error && error.message ? error.message : 'No se pudo leer el reporte.');
@@ -157,6 +165,12 @@ export default function App() {
           items={vulnerabilities.items}
           status={vulnerabilities.status}
           onImport={importVulnerabilities}
+          onUpdate={(id, patch) =>
+            vulnerabilities
+              .updateManagement(id, patch)
+              .catch(() => showToast('No se pudo guardar el cambio de la vulnerabilidad.'))
+          }
+          onOpenReport={() => setIsReportOpen(true)}
         />
       ) : (
         <>
@@ -180,6 +194,7 @@ export default function App() {
               onDeleteParent={(id) => run(() => tasks.deleteParent(id), 'Tarea padre eliminada')}
               onEditChild={(task) => startEditing({ kind: 'child', task })}
               onDeleteChild={(id) => run(() => tasks.deleteChild(id), 'Tarea hija eliminada')}
+              onGenerateStory={setStoryTarget}
               onChildProgressChange={(id, progress) =>
                 tasks.updateChildProgress(id, progress).catch(() => showToast('No se pudo guardar el avance.'))
               }
@@ -195,6 +210,10 @@ export default function App() {
           <GanttChart tree={tree} />
         </>
       )}
+
+      {storyTarget && <StoryGenerator target={storyTarget} onClose={() => setStoryTarget(null)} />}
+
+      {isReportOpen && <ManagementReport items={vulnerabilities.items} onClose={() => setIsReportOpen(false)} />}
 
       <Toast message={toastMessage} />
     </div>

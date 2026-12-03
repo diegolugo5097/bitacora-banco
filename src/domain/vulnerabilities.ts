@@ -1,4 +1,4 @@
-import type { Severity, Vulnerability, VulnerabilityProject } from './vulnerability.types';
+import type { Severity, Vulnerability, VulnerabilityProject, VulnerabilityStatus } from './vulnerability.types';
 
 export const VULNERABILITY_PROJECTS: { id: VulnerabilityProject; label: string }[] = [
   { id: 'sarlaft', label: 'SARLAFT' },
@@ -58,11 +58,40 @@ export function parseSeverity(raw: string): Severity {
   return 'unknown';
 }
 
+export const VULNERABILITY_STATUSES: VulnerabilityStatus[] = [
+  'pending',
+  'inRemediation',
+  'remediated',
+  'acceptedRisk',
+  'falsePositive',
+];
+
+export const STATUS_LABELS: Record<VulnerabilityStatus, string> = {
+  pending: 'Pendiente',
+  inRemediation: 'En remediación',
+  remediated: 'Remediada',
+  acceptedRisk: 'Riesgo aceptado',
+  falsePositive: 'Falso positivo',
+};
+
+export const isVulnerabilityStatus = (value: unknown): value is VulnerabilityStatus =>
+  VULNERABILITY_STATUSES.includes(value as VulnerabilityStatus);
+
+export const statusOf = (item: Pick<Vulnerability, 'status'>): VulnerabilityStatus => item.status ?? 'pending';
+
+/** Gestionada: alguien ya hizo algo con ella (todo menos Pendiente). */
+export const isManaged = (item: Pick<Vulnerability, 'status'>) => statusOf(item) !== 'pending';
+
+/** Cerrada: ya no requiere trabajo. */
+export const isClosed = (item: Pick<Vulnerability, 'status'>) =>
+  ['remediated', 'acceptedRisk', 'falsePositive'].includes(statusOf(item));
+
 const severityRank = (severity: Severity) => SEVERITIES.indexOf(severity);
 
-/** Prioridad: severidad, luego puntaje CVSS más alto, luego fecha límite más cercana. */
+/** Prioridad: abiertas antes que cerradas; luego severidad, puntaje CVSS más alto y fecha límite más cercana. */
 export function compareByPriority(a: Vulnerability, b: Vulnerability): number {
   return (
+    Number(isClosed(a)) - Number(isClosed(b)) ||
     severityRank(a.severity) - severityRank(b.severity) ||
     (b.score ?? -1) - (a.score ?? -1) ||
     (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') ||

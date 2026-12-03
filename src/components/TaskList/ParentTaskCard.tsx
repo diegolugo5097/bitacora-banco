@@ -3,6 +3,7 @@ import { RowActions } from '@/components/ui/RowActions/RowActions';
 import { StatusChip } from '@/components/ui/StatusChip/StatusChip';
 import { UpdatedBy } from '@/components/ui/UpdatedBy/UpdatedBy';
 import { getTaskStatus } from '@/domain/progress';
+import type { StoryTask } from '@/domain/stories';
 import type { ChildTaskNode, ParentTaskNode } from '@/domain/task.types';
 import { formatShortDate } from '@/utils/date';
 import { ChildTaskRow } from './ChildTaskRow';
@@ -16,11 +17,13 @@ interface Props {
   onDeleteParent: (parentId: string) => void;
   onEditChild: (task: ChildTaskNode) => void;
   onDeleteChild: (childId: string) => void;
+  onGenerateStory: (target: StoryTask) => void;
   onChildProgressChange: (childId: string, progress: number) => void;
   onChildJustificationChange: (childId: string, text: string) => void;
 }
 
-const plural = (count: number, singular: string, pluralForm: string) => `${count} ${count === 1 ? singular : pluralForm}`;
+const plural = (count: number, singular: string, pluralForm: string) =>
+  `${count} ${count === 1 ? singular : pluralForm}`;
 
 export function ParentTaskCard({
   parent,
@@ -30,6 +33,7 @@ export function ParentTaskCard({
   onDeleteParent,
   onEditChild,
   onDeleteChild,
+  onGenerateStory,
   onChildProgressChange,
   onChildJustificationChange,
 }: Props) {
@@ -62,6 +66,7 @@ export function ParentTaskCard({
             <RowActions
               onEdit={() => onEditParent(parent)}
               onDelete={() => onDeleteParent(parent.id)}
+              onGenerate={() => onGenerateStory({ kind: 'parent', task: parent })}
               confirmMessage="¿Eliminar con sus hijas?"
             />
           </div>
@@ -75,7 +80,9 @@ export function ParentTaskCard({
       {isExpanded && (
         <div>
           {!hasChildren ? (
-            <div className={styles.emptyChildren}>Sin tareas hijas. Agrégalas desde el formulario con “Tarea hija”.</div>
+            <div className={styles.emptyChildren}>
+              Sin tareas hijas. Agrégalas desde el formulario con “Tarea hija”.
+            </div>
           ) : (
             parent.children.map((child) => (
               <ChildTaskRow
@@ -83,6 +90,7 @@ export function ParentTaskCard({
                 task={child}
                 onEdit={() => onEditChild(child)}
                 onDelete={() => onDeleteChild(child.id)}
+                onGenerateStory={() => onGenerateStory({ kind: 'child', task: child, parent })}
                 onProgressChange={(progress) => onChildProgressChange(child.id, progress)}
                 onJustificationChange={(text) => onChildJustificationChange(child.id, text)}
               />

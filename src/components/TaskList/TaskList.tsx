@@ -1,4 +1,5 @@
 import { EmptyState } from '@/components/ui/EmptyState/EmptyState';
+import type { StoryTask } from '@/domain/stories';
 import type { ChildTaskNode, ParentTaskNode } from '@/domain/task.types';
 import type { LoadStatus } from '@/hooks/useTasks';
 import { ParentTaskCard } from './ParentTaskCard';
@@ -13,6 +14,7 @@ interface Props {
   onDeleteParent: (parentId: string) => void;
   onEditChild: (task: ChildTaskNode) => void;
   onDeleteChild: (childId: string) => void;
+  onGenerateStory: (target: StoryTask) => void;
   onChildProgressChange: (childId: string, progress: number) => void;
   onChildJustificationChange: (childId: string, text: string) => void;
 }

@@ -17,6 +17,7 @@ interface Props {
   task: ChildTaskNode;
   onEdit: () => void;
   onDelete: () => void;
+  onGenerateStory: () => void;
   onProgressChange: (progress: number) => void;
   onJustificationChange: (text: string) => void;
 }
@@ -27,7 +28,14 @@ function dueDateLabel(task: ChildTaskNode): string {
   return task.completedAt ? `${due} · terminada el ${formatShortDate(dateOf(task.completedAt))}` : due;
 }
 
-export function ChildTaskRow({ task, onEdit, onDelete, onProgressChange, onJustificationChange }: Props) {
+export function ChildTaskRow({
+  task,
+  onEdit,
+  onDelete,
+  onGenerateStory,
+  onProgressChange,
+  onJustificationChange,
+}: Props) {
   const [draftProgress, setDraftProgress] = useState(task.progress);
   const isDragging = useRef(false);
   const isUnmet = task.compliance === 'unmet';
@@ -67,7 +75,7 @@ export function ChildTaskRow({ task, onEdit, onDelete, onProgressChange, onJusti
         onChange={handleProgressChange}
       />
 
-      <RowActions onEdit={onEdit} onDelete={onDelete} confirmMessage="¿Eliminar?" />
+      <RowActions onEdit={onEdit} onDelete={onDelete} onGenerate={onGenerateStory} confirmMessage="¿Eliminar?" />
 
       {isUnmet && (
         <JustificationField taskId={task.id} value={task.justification ?? ''} onSave={onJustificationChange} />

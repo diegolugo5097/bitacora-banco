@@ -5,12 +5,14 @@ import styles from './RowActions.module.css';
 interface Props {
   onEdit: () => void;
   onDelete: () => void;
+  /** Abre el generador de HU / HA. */
+  onGenerate?: () => void;
   /** Pregunta que se muestra antes de eliminar. */
   confirmMessage: string;
 }
 
 /** Botones Editar / Eliminar con confirmación en línea antes de borrar. */
-export function RowActions({ onEdit, onDelete, confirmMessage }: Props) {
+export function RowActions({ onEdit, onDelete, onGenerate, confirmMessage }: Props) {
   const [isConfirming, setIsConfirming] = useState(false);
 
   if (isConfirming) {
@@ -29,6 +31,11 @@ export function RowActions({ onEdit, onDelete, confirmMessage }: Props) {
 
   return (
     <span className={styles.actions}>
+      {onGenerate && (
+        <Button variant="ghost" onClick={onGenerate} title="Generar historia de usuario o de arquitectura">
+          HU/HA
+        </Button>
+      )}
       <Button variant="ghost" onClick={onEdit}>
         Editar
       </Button>
