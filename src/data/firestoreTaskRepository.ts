@@ -1,10 +1,9 @@
-import { initializeApp, type FirebaseOptions } from 'firebase/app';
+import type { FirebaseOptions } from 'firebase/app';
 import {
   collection,
   deleteDoc,
   doc,
   getDocs,
-  getFirestore,
   onSnapshot,
   query,
   setDoc,
@@ -15,6 +14,7 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 import type { ChildTask, ParentTask, TaskSnapshot } from '@/domain/task.types';
+import { getDb } from './firebase';
 import type { TaskRepository } from './TaskRepository';
 
 const PARENTS = 'parentTasks';
@@ -43,7 +43,7 @@ function withoutId<T extends { id: string }>({ id: _id, ...rest }: T): Omit<T, '
  * distintas al mismo tiempo sin pisarse.
  */
 export function createFirestoreTaskRepository(options: FirebaseOptions): TaskRepository {
-  const db = getFirestore(initializeApp(options));
+  const db = getDb(options);
   const parentsRef = collection(db, PARENTS);
   const childrenRef = collection(db, CHILDREN);
 

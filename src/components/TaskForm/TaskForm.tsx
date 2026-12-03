@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button/Button';
 import { ProgressSlider } from '@/components/ui/ProgressSlider/ProgressSlider';
 import type { ParentTaskNode } from '@/domain/task.types';
-import { formatShortDate } from '@/utils/date';
+import { formatShortDate, todayIso } from '@/utils/date';
 import type { EditTarget, TaskFormSubmit, TaskKind } from './taskForm.types';
 import { TaskTypeToggle } from './TaskTypeToggle';
 import { useTaskForm } from './useTaskForm';
@@ -109,7 +109,7 @@ export function TaskForm({ parents, editTarget, onSubmit, onCancelEdit }: Props)
         </label>
       )}
 
-      {isChild ? (
+      {isChild && (
         <div className={styles.field}>
           Avance
           <ProgressSlider
@@ -119,7 +119,25 @@ export function TaskForm({ parents, editTarget, onSubmit, onCancelEdit }: Props)
             onChange={(value) => form.updateField('progress', value)}
           />
         </div>
-      ) : (
+      )}
+
+      {isChild && form.draft.progress >= 100 && (
+        <label className={styles.field}>
+          Terminada el
+          <input
+            id="task-completed-date"
+            type="date"
+            value={form.draft.completedDate}
+            max={todayIso()}
+            onChange={(event) => form.updateField('completedDate', event.target.value)}
+          />
+          <span className={styles.hint}>
+            Define si se cumplió: debe ser a más tardar la fecha final ({formatShortDate(form.draft.dueDate)}).
+          </span>
+        </label>
+      )}
+
+      {!isChild && (
         <p className={styles.note}>
           El avance de la tarea padre es el promedio de sus tareas hijas. Una hija se cumple si llega al 100 % a más
           tardar en su fecha final.

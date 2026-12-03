@@ -16,7 +16,12 @@ export interface ParentTask extends AuditFields {
   description: string;
   /** Fecha de inicio. Las tareas creadas antes de existir este campo usan su fecha de creación. */
   startDate?: IsoDate;
+  /** Pestaña de trimestre. Si falta, la tarea es de antes de las pestañas y va en "Q - Anterior". */
+  quarter?: QuarterId;
 }
+
+/** Pestañas de trimestre (ver domain/quarters.ts). */
+export type QuarterId = 'anterior' | 'actual';
 
 export interface ChildTask extends AuditFields {
   id: string;
@@ -27,6 +32,11 @@ export interface ChildTask extends AuditFields {
   progress: number;
   /** Momento en que llegó al 100 % (ISO), o `null` si sigue abierta. */
   completedAt: string | null;
+  /**
+   * Primera vez que llegó al 100 %. No se borra al bajar el avance, para que
+   * un cambio por error no la convierta en "No cumplida" al volver a 100 %.
+   */
+  firstCompletedAt?: string;
   /** Fecha límite para terminarla. */
   dueDate?: IsoDate;
   /** Por qué no se cumplió a tiempo. */
@@ -71,6 +81,8 @@ export interface TaskDraft {
   startDate: IsoDate;
   /** Solo tareas hijas. */
   dueDate: IsoDate;
+  /** Solo tareas hijas al 100 %: día en que se terminó. */
+  completedDate: IsoDate;
 }
 
 export interface TaskSnapshot {

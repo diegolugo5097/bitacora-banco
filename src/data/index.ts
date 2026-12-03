@@ -1,6 +1,8 @@
 import type { FirebaseOptions } from 'firebase/app';
 import { createLocalTaskRepository } from './localTaskRepository';
+import { createLocalVulnerabilityRepository } from './localVulnerabilityRepository';
 import type { TaskRepository } from './TaskRepository';
+import type { VulnerabilityRepository } from './VulnerabilityRepository';
 
 function readFirebaseConfig(): FirebaseOptions | null {
   const env = import.meta.env;
@@ -18,12 +20,21 @@ function readFirebaseConfig(): FirebaseOptions | null {
  * Usa Firestore cuando hay configuración; si no, guarda en el navegador.
  * Firebase se descarga solo cuando se va a usar.
  */
-export async function createTaskRepository(): Promise<TaskRepository> {
+export async function createRepositories(): Promise<{ tasks: TaskRepository; vulnerabilities: VulnerabilityRepository }> {
   const firebaseConfig = readFirebaseConfig();
-  if (!firebaseConfig) return createLocalTaskRepository();
+  if (!firebaseConfig) {
+    return { tasks: createLocalTaskRepository(), vulnerabilities: createLocalVulnerabilityRepository() };
+  }
 
-  const { createFirestoreTaskRepository } = await import('./firestoreTaskRepository');
-  return createFirestoreTaskRepository(firebaseConfig);
+  const [{ createFirestoreTaskRepository }, { createFirestoreVulnerabilityRepository }] = await Promise.all([
+    import('./firestoreTaskRepository'),
+    import('./firestoreVulnerabilityRepository'),
+  ]);
+  return {
+    tasks: createFirestoreTaskRepository(firebaseConfig),
+    vulnerabilities: createFirestoreVulnerabilityRepository(firebaseConfig),
+  };
 }
 
 export type { TaskRepository } from './TaskRepository';
+export type { VulnerabilityRepository } from './VulnerabilityRepository';

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTaskRepository } from '@/context/TaskRepositoryContext';
-import { buildTaskTree, completionTimestamp, summarizeProgress } from '@/domain/progress';
-import type { ChildTask, ChildTaskNode, ParentTask, TaskDraft, TaskSnapshot } from '@/domain/task.types';
+import { buildTaskTree, completionFields, manualCompletionFields } from '@/domain/progress';
+import type { ChildTask, ParentTask, QuarterId, TaskDraft, TaskSnapshot } from '@/domain/task.types';
 import { createId } from '@/utils/id';
 
 export type LoadStatus = 'loading' | 'ready' | 'error';
@@ -16,13 +16,9 @@ function textFields(draft: TaskDraft) {
   return { name: draft.name.trim(), description: draft.description.trim() };
 }
 
-/**
- * Conserva la fecha de cierre original si la tarea ya estaba completa,
- * para que volver a guardarla no cambie si se cumplió o no.
- */
-function nextCompletion(current: ChildTaskNode | undefined, progress: number): string | null {
-  if (current?.completedAt && progress >= 100) return current.completedAt;
-  return completionTimestamp(progress);
+/** En el formulario, una tarea al 100 % trae su fecha de terminación escrita a mano. */
+function draftCompletion(draft: TaskDraft) {
+  return draft.progress >= 100 ? manualCompletionFields(draft.completedDate) : completionFields(undefined, 0);
 }
 
 export function useTasks(userName: string) {
@@ -41,7 +37,6 @@ export function useTasks(userName: string) {
   }, [repository]);
 
   const tree = useMemo(() => buildTaskTree(snapshot), [snapshot]);
-  const summary = useMemo(() => summarizeProgress(tree), [tree]);
 
   const findChild = useCallback(
     (id: string) => tree.flatMap((parent) => parent.children).find((child) => child.id === id),
@@ -49,11 +44,12 @@ export function useTasks(userName: string) {
   );
 
   const createParent = useCallback(
-    (draft: TaskDraft): Promise<ParentTask> => {
+    (draft: TaskDraft, quarter: QuarterId): Promise<ParentTask> => {
       const task: ParentTask = {
         id: createId(),
         createdAt: new Date().toISOString(),
         startDate: draft.startDate,
+        quarter,
         ...textFields(draft),
         ...auditStamp(userName),
       };
@@ -70,7 +66,7 @@ export function useTasks(userName: string) {
         createdAt: new Date().toISOString(),
         dueDate: draft.dueDate,
         progress: draft.progress,
-        completedAt: completionTimestamp(draft.progress),
+        ...draftCompletion(draft),
         ...textFields(draft),
         ...auditStamp(userName),
       };
@@ -86,14 +82,18 @@ export function useTasks(userName: string) {
   );
 
   const updateChild = useCallback(
-    (id: string, draft: TaskDraft) =>
-      repository.updateChild(id, {
+    (id: string, draft: TaskDraft) => {
+      // Si baja de 100 % desde el formulario, se conserva la primera fecha de terminación.
+      const completion =
+        draft.progress >= 100 ? manualCompletionFields(draft.completedDate) : completionFields(findChild(id), draft.progress);
+      return repository.updateChild(id, {
         ...textFields(draft),
         dueDate: draft.dueDate,
         progress: draft.progress,
-        completedAt: nextCompletion(findChild(id), draft.progress),
+        ...completion,
         ...auditStamp(userName),
-      }),
+      });
+    },
     [repository, userName, findChild],
   );
 
@@ -101,7 +101,7 @@ export function useTasks(userName: string) {
     (id: string, progress: number) =>
       repository.updateChild(id, {
         progress,
-        completedAt: nextCompletion(findChild(id), progress),
+        ...completionFields(findChild(id), progress),
         ...auditStamp(userName),
       }),
     [repository, userName, findChild],
@@ -115,7 +115,6 @@ export function useTasks(userName: string) {
 
   return {
     tree,
-    summary,
     status,
     isShared: repository.isShared,
     createParent,

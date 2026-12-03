@@ -1,3 +1,4 @@
+import { isQuarterId } from '@/domain/quarters';
 import type { ChildTask, IsoDate, ParentTask, TaskSnapshot } from '@/domain/task.types';
 
 const STORAGE_KEY = 'bitacora-avances';
@@ -44,7 +45,12 @@ function baseFields(raw: RawRecord) {
 
 function toParent(raw: RawRecord): ParentTask | null {
   const base = baseFields(raw);
-  return base ? { ...base, ...optional('startDate', asIsoDate(raw.startDate)) } : null;
+  if (!base) return null;
+  return {
+    ...base,
+    ...optional('startDate', asIsoDate(raw.startDate)),
+    ...optional('quarter', isQuarterId(raw.quarter) ? raw.quarter : undefined),
+  };
 }
 
 /**
@@ -66,6 +72,7 @@ function toChild(raw: RawRecord): ChildTask | null {
     parentId,
     progress,
     completedAt,
+    ...optional('firstCompletedAt', asOptionalString(raw.firstCompletedAt)),
     ...optional('dueDate', asIsoDate(raw.dueDate) ?? asIsoDate(raw.endDate)),
     ...optional('justification', asOptionalString(raw.justification)),
   };

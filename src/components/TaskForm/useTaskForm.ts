@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { dateOf } from '@/domain/progress';
 import type { ParentTaskNode, TaskDraft } from '@/domain/task.types';
 import { validateTaskDraft } from '@/domain/validation';
 import { addDays, todayIso } from '@/utils/date';
@@ -8,7 +9,14 @@ const DEFAULT_DURATION_DAYS = 7;
 
 function emptyDraft(): TaskDraft {
   const today = todayIso();
-  return { name: '', description: '', progress: 0, startDate: today, dueDate: addDays(today, DEFAULT_DURATION_DAYS) };
+  return {
+    name: '',
+    description: '',
+    progress: 0,
+    startDate: today,
+    dueDate: addDays(today, DEFAULT_DURATION_DAYS),
+    completedDate: today,
+  };
 }
 
 function draftFromEditTarget(target: EditTarget): TaskDraft {
@@ -17,8 +25,15 @@ function draftFromEditTarget(target: EditTarget): TaskDraft {
 
   if (target.kind === 'parent') return { ...base, name, description, startDate: target.task.startDate };
 
-  const { progress, dueDate } = target.task;
-  return { ...base, name, description, progress, dueDate: dueDate ?? base.dueDate };
+  const { progress, dueDate, completedAt } = target.task;
+  return {
+    ...base,
+    name,
+    description,
+    progress,
+    dueDate: dueDate ?? base.dueDate,
+    completedDate: completedAt ? dateOf(completedAt) : base.completedDate,
+  };
 }
 
 export function useTaskForm(editTarget: EditTarget | null, parents: ParentTaskNode[]) {

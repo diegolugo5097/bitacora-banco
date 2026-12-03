@@ -25,5 +25,15 @@ service cloud.firestore {
                             && request.resource.data.progress <= 100;
       allow delete: if true;
     }
+
+    match /vulnerabilities/{vulnerabilityId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.title is string
+                            && request.resource.data.title.size() > 0
+                            && request.resource.data.title.size() <= 4001
+                            && request.resource.data.project in ['sarlaft', 'siic']
+                            && request.resource.data.severity is string;
+      allow delete: if true;
+    }
   }
 }

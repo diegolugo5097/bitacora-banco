@@ -51,9 +51,34 @@ export const COMPLIANCE_LABELS: Record<ComplianceStatus, string> = {
   noDueDate: 'Sin fecha final',
 };
 
-/** Momento de cierre al guardar un avance: se fija al llegar a 100 % y se borra si baja. */
-export function completionTimestamp(progress: number): string | null {
-  return progress >= COMPLETE ? new Date().toISOString() : null;
+type CompletionFields = Pick<ChildTask, 'completedAt' | 'firstCompletedAt'>;
+
+/**
+ * Campos de cierre al guardar un avance desde el control deslizante:
+ * - Al bajar de 100 %, la tarea queda abierta pero se recuerda cuándo se terminó la primera vez.
+ * - Al volver a 100 %, recupera esa primera fecha en vez de usar la de hoy.
+ */
+export function completionFields(
+  current: CompletionFields | undefined,
+  progress: number,
+  now: string = new Date().toISOString(),
+): CompletionFields {
+  const first = current?.firstCompletedAt ?? current?.completedAt ?? undefined;
+
+  if (progress < COMPLETE) return { completedAt: null, ...(first ? { firstCompletedAt: first } : {}) };
+
+  const completedAt = current?.completedAt ?? first ?? now;
+  return { completedAt, firstCompletedAt: first ?? completedAt };
+}
+
+/**
+ * Cierre indicado a mano en el formulario. Se guarda al mediodía local
+ * para que la fecha no se corra un día por la zona horaria.
+ */
+export function manualCompletionFields(completedDate: IsoDate): CompletionFields {
+  const [year, month, day] = completedDate.split('-').map(Number);
+  const completedAt = new Date(year, month - 1, day, 12).toISOString();
+  return { completedAt, firstCompletedAt: completedAt };
 }
 
 const byCreation = (a: { createdAt: string }, b: { createdAt: string }) => a.createdAt.localeCompare(b.createdAt);

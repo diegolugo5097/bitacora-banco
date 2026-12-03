@@ -2,16 +2,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { TaskRepositoryProvider } from './context/TaskRepositoryContext';
-import { createTaskRepository } from './data';
+import { VulnerabilityRepositoryProvider } from './context/VulnerabilityRepositoryContext';
+import { createRepositories } from './data';
 import './styles/global.css';
 
 async function bootstrap() {
-  const repository = await createTaskRepository();
+  const repositories = await createRepositories();
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <TaskRepositoryProvider repository={repository}>
-        <App />
+      <TaskRepositoryProvider repository={repositories.tasks}>
+        <VulnerabilityRepositoryProvider repository={repositories.vulnerabilities}>
+          <App />
+        </VulnerabilityRepositoryProvider>
       </TaskRepositoryProvider>
     </StrictMode>,
   );
