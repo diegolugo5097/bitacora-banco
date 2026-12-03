@@ -31,7 +31,24 @@ export interface StoryInput {
   considerations: string;
   dependencies: string;
   criteria: string;
+  /** Planning (Azure DevOps). */
+  storyPoints: string;
+  /** 1 (más alta) a 4. */
+  priority: string;
+  /** Fecha Definition of Ready. */
+  dorDate: IsoDate;
+  /** Dependencias (Azure DevOps). */
+  hasDependency: boolean;
+  /** EVC / CDE / AFN con la que se tiene la dependencia. */
+  dependencyTeam: string;
+  dependencyNonNegotiated: boolean;
 }
+
+/** Campos de texto del formulario (todo menos el tipo y los interruptores). */
+export type StoryTextField = Exclude<keyof StoryInput, 'kind' | 'hasDependency' | 'dependencyNonNegotiated'>;
+
+/** Mínimo de caracteres que exige Azure DevOps en Descripción y Criterios de Aceptación. */
+export const AZURE_MIN_LENGTH = 50;
 
 export type StoryTask =
   { kind: 'parent'; task: ParentTaskNode } | { kind: 'child'; task: ChildTaskNode; parent: ParentTaskNode };
@@ -90,7 +107,102 @@ export function defaultStoryInput(kind: StoryKind, target: StoryTask): StoryInpu
     considerations: DEFAULT_CONSIDERATIONS.join('\n'),
     dependencies: '',
     criteria: DEFAULT_CRITERIA[kind](task.name).join('\n'),
+    storyPoints: '',
+    priority: '2',
+    dorDate: '',
+    hasDependency: false,
+    dependencyTeam: '',
+    dependencyNonNegotiated: false,
   };
+}
+
+/** Un campo del formulario de Azure DevOps, listo para copiar y pegar. */
+export interface AzureField {
+  id: string;
+  label: string;
+  text: string;
+  /** Versión con formato (listas, negritas) para los campos de texto enriquecido. */
+  html?: string;
+  minLength?: number;
+}
+
+const yesNo = (value: boolean) => (value ? 'Sí (True)' : 'No (False)');
+const toLocalDate = (iso: IsoDate) => (iso ? iso.split('-').reverse().join('/') : '');
+const paragraph = (text: string) => `<p>${escapeHtml(text).replace(/\n/g, '<br>')}</p>`;
+const htmlList = (items: string[], ordered = false) => {
+  const tag = ordered ? 'ol' : 'ul';
+  return `<${tag}>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</${tag}>`;
+};
+
+/** Descripción para Azure: en HU la frase Como/quiero/para; en HA el contexto técnico por secciones. */
+function azureDescription(input: StoryInput): { text: string; html: string } {
+  if (input.kind === 'hu') {
+    const story = `Como ${input.role}, quiero ${input.goal}, para ${input.benefit}.`;
+    const detail = input.description.trim();
+    return {
+      text: [story, detail].filter(Boolean).join('\n\n'),
+      html: paragraph(story) + (detail ? paragraph(detail) : ''),
+    };
+  }
+  const parts = sections(input).filter(
+    (section) => section.title !== 'Criterios de aceptación' && (section.paragraph || section.list?.length),
+  );
+  return {
+    text: parts
+      .map((section) =>
+        [`${section.title}:`, section.paragraph ?? '', ...(section.list ?? []).map((item) => `- ${item}`)]
+          .filter(Boolean)
+          .join('\n'),
+      )
+      .join('\n\n'),
+    html: parts
+      .map(
+        (section) =>
+          `<p><b>${escapeHtml(section.title)}:</b></p>${section.paragraph ? paragraph(section.paragraph) : ''}${
+            section.list?.length ? htmlList(section.list) : ''
+          }`,
+      )
+      .join(''),
+  };
+}
+
+/** Campos en el mismo orden y con los mismos nombres del formulario de Azure DevOps. */
+export function buildAzureFields(input: StoryInput): AzureField[] {
+  const description = azureDescription(input);
+  const criteria = lines(input.criteria);
+  const fields: AzureField[] = [
+    { id: 'title', label: 'Title', text: input.title.trim() },
+    {
+      id: 'description',
+      label: `Descripción (Mínimo ${AZURE_MIN_LENGTH} Caracteres)`,
+      text: description.text,
+      html: description.html,
+      minLength: AZURE_MIN_LENGTH,
+    },
+    {
+      id: 'criteria',
+      label: `Criterios de Aceptación (Mínimo ${AZURE_MIN_LENGTH} Caracteres)`,
+      text: criteria.map((item, index) => `${index + 1}. ${item}`).join('\n'),
+      html: htmlList(criteria, true),
+      minLength: AZURE_MIN_LENGTH,
+    },
+    { id: 'storyPoints', label: 'Story Points', text: input.storyPoints.trim() },
+    { id: 'dorDate', label: 'Fecha Definition of Ready', text: toLocalDate(input.dorDate) },
+    { id: 'priority', label: 'Priority', text: input.priority },
+    { id: 'hasDependency', label: '¿Este ítem tiene dependencia?', text: yesNo(input.hasDependency) },
+  ];
+  if (input.hasDependency) {
+    fields.push(
+      {
+        id: 'dependencyTeam',
+        label: 'EVC / CDE / AFN con la que tienes la dependencia',
+        text: input.dependencyTeam.trim(),
+      },
+      { id: 'nonNegotiated', label: 'Dependencia no negociada', text: yesNo(input.dependencyNonNegotiated) },
+    );
+  }
+  fields.push({ id: 'epic', label: 'Padre obligatorio (Épica)', text: input.epic.trim() });
+  return fields;
 }
 
 interface Section {
@@ -126,6 +238,17 @@ export function buildStory(input: StoryInput): { subject: string; text: string; 
     ['Épica / tarea padre', input.epic],
     ['Responsable', input.owner],
     ['Fecha objetivo', input.dueDate ? formatShortDate(input.dueDate) : ''],
+    ['Story Points', input.storyPoints.trim()],
+    ['Prioridad', input.priority],
+    ['Fecha Definition of Ready', input.dorDate ? formatShortDate(input.dorDate) : ''],
+    [
+      'Dependencia',
+      input.hasDependency
+        ? [input.dependencyTeam.trim() || 'Sí', input.dependencyNonNegotiated ? '(no negociada)' : '']
+            .filter(Boolean)
+            .join(' ')
+        : '',
+    ],
   ].filter((pair): pair is [string, string] => Boolean(pair[1]));
   const body = sections(input).filter((section) => section.paragraph || section.list?.length);
 
